@@ -3,7 +3,7 @@
 from typing import Literal, Optional
 
 import numpy as np
-from scipy.stats import ks_2samp
+from scipy.stats import chi2_contingency, ks_2samp, wasserstein_distance
 
 
 def _as_2d(X: np.ndarray) -> np.ndarray:
@@ -44,19 +44,41 @@ def psi_drift(X_ref: np.ndarray, X_test: np.ndarray, n_bins: int = 10) -> float:
 
 
 def wasserstein_scores(X_ref: np.ndarray, X_test: np.ndarray) -> np.ndarray:
-    raise NotImplementedError
+    """1-D Wasserstein distance for each feature, in feature units."""
+    X_ref, X_test = _as_2d(X_ref), _as_2d(X_test)
+    return np.array(
+        [wasserstein_distance(X_ref[:, i], X_test[:, i]) for i in range(X_ref.shape[1])]
+    )
 
 
 def wasserstein_drift(X_ref: np.ndarray, X_test: np.ndarray) -> float:
-    raise NotImplementedError
+    """Maximum per-feature Wasserstein distance."""
+    return float(np.max(wasserstein_scores(X_ref, X_test)))
 
 
 def chi2_scores(X_ref: np.ndarray, X_test: np.ndarray, n_bins: int = 10) -> np.ndarray:
-    raise NotImplementedError
+    """Chi-square statistic per degree of freedom for each feature."""
+    X_ref, X_test = _as_2d(X_ref), _as_2d(X_test)
+    scores = []
+    for i in range(X_ref.shape[1]):
+        combined = np.concatenate([X_ref[:, i], X_test[:, i]])
+        edges = np.percentile(combined, np.linspace(0, 100, n_bins + 1))
+        edges[0], edges[-1] = -np.inf, np.inf
+        ref_counts, _ = np.histogram(X_ref[:, i], bins=edges)
+        test_counts, _ = np.histogram(X_test[:, i], bins=edges)
+        table = np.array([ref_counts, test_counts])
+        table = table[:, table.sum(axis=0) > 0]  # drop empty bins
+        dof = table.shape[1] - 1
+        if dof < 1:
+            scores.append(0.0)
+            continue
+        scores.append(chi2_contingency(table)[0] / dof)
+    return np.array(scores)
 
 
 def chi2_drift(X_ref: np.ndarray, X_test: np.ndarray, n_bins: int = 10) -> float:
-    raise NotImplementedError
+    """Maximum per-feature chi-square statistic (per degree of freedom)."""
+    return float(np.max(chi2_scores(X_ref, X_test, n_bins)))
 
 
 def mmd_drift(
