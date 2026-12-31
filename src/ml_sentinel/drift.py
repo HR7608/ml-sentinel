@@ -89,15 +89,66 @@ def mmd_drift(
     n_samples: int = 1000,
     random_state: Optional[int] = 0,
 ) -> float:
-    raise NotImplementedError
+    """Unbiased squared Maximum Mean Discrepancy between the two samples."""
+    X_ref, X_test = _as_2d(X_ref).astype(float), _as_2d(X_test).astype(float)
+    rng = np.random.default_rng(random_state)
+    if len(X_ref) > n_samples:
+        X_ref = X_ref[rng.choice(len(X_ref), n_samples, replace=False)]
+    if len(X_test) > n_samples:
+        X_test = X_test[rng.choice(len(X_test), n_samples, replace=False)]
+    if gamma is None:
+        gamma = 1.0 / X_ref.shape[1]
+
+    def k(A, B):
+        if kernel == "linear":
+            return A @ B.T
+        sq = np.sum(A**2, 1)[:, None] + np.sum(B**2, 1)[None, :] - 2 * A @ B.T
+        return np.exp(-gamma * sq)
+
+    n, m = len(X_ref), len(X_test)
+    K_xx, K_yy, K_xy = k(X_ref, X_ref), k(X_test, X_test), k(X_ref, X_test)
+    mmd2 = (
+        (K_xx.sum() - np.trace(K_xx)) / (n * (n - 1))
+        + (K_yy.sum() - np.trace(K_yy)) / (m * (m - 1))
+        - 2 * K_xy.sum() / (n * m)
+    )
+    return float(max(0.0, mmd2))
 
 
 class DriftDetector:
+    """Raise an alert when a drift score is above a threshold."""
+
+    METHODS = {
+        "ks": ks_drift,
+        "psi": psi_drift,
+        "wasserstein": wasserstein_drift,
+        "chi2": chi2_drift,
+        "mmd": mmd_drift,
+    }
+
+    DEFAULT_THRESHOLDS = {
+        "ks": 0.10,
+        "psi": 0.25,
+        "wasserstein": 0.1,
+        "chi2": 3.0,
+        "mmd": 0.01,
+    }
+
     def __init__(self, method: str = "ks", threshold: Optional[float] = None, **kwargs) -> None:
-        raise NotImplementedError
+        if method not in self.METHODS:
+            raise ValueError(f"Unknown method: {method}. Choose from {list(self.METHODS)}")
+        self.method = method
+        self.threshold = self.DEFAULT_THRESHOLDS[method] if threshold is None else threshold
+        self.kwargs = kwargs
+        self._drift_fn = self.METHODS[method]
 
     def score(self, X_ref: np.ndarray, X_test: np.ndarray) -> float:
-        raise NotImplementedError
+        """Drift score (higher means more drift)."""
+        return self._drift_fn(X_ref, X_test, **self.kwargs)
 
     def alert(self, X_ref: np.ndarray, X_test: np.ndarray) -> bool:
-        raise NotImplementedError
+        """True if the drift score is above the threshold."""
+        return bool(self.score(X_ref, X_test) > self.threshold)
+
+    def __repr__(self):
+        return f"DriftDetector(method='{self.method}', threshold={self.threshold})"
