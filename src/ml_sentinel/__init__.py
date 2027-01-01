@@ -1,12 +1,8 @@
 """
 ML Sentinel: label-free monitoring of model accuracy under distribution shift.
-
-Replication of https://github.com/krishdef7/ml-sentinel by Krish Garg,
-made with his permission.
 """
 
 __version__ = "1.1.0"
-__author__ = "Krish Garg"
 
 from .drift import (
     DriftDetector,
