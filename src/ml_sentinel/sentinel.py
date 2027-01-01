@@ -40,32 +40,62 @@ def compute_confidence_score(predictions: np.ndarray, method: str = "max_prob") 
 
 
 class SentinelMonitor:
+    """Detect degradation as a drop in mean confidence from a baseline."""
+
     def __init__(
         self,
         method: str = "max_prob",
         baseline_score: Optional[float] = None,
         threshold: float = 0.05,
     ):
-        raise NotImplementedError
+        self.method = method
+        self.baseline_score = baseline_score
+        self.threshold = threshold
 
     def compute_baseline(
         self, model: Any, X: np.ndarray, predict_fn: Optional[Callable] = None
     ) -> float:
-        raise NotImplementedError
+        """Save and return the confidence on trusted data."""
+        self.baseline_score = self.score(model, X, predict_fn)
+        return self.baseline_score
 
     def score(self, model: Any, X: np.ndarray, predict_fn: Optional[Callable] = None) -> float:
-        raise NotImplementedError
+        """Return the model's confidence on X."""
+        predictions = self._get_predictions(model, X, predict_fn)
+        return self.score_from_predictions(predictions)
 
     def score_from_predictions(self, predictions: np.ndarray) -> float:
-        raise NotImplementedError
+        """Return the confidence for predictions you already have."""
+        return compute_confidence_score(predictions, self.method)
 
     def alert(self, model: Any, X: np.ndarray, predict_fn: Optional[Callable] = None) -> bool:
-        raise NotImplementedError
+        """Return True if confidence dropped by more than the threshold."""
+        return self.degradation_estimate(model, X, predict_fn) > self.threshold
 
     def degradation_estimate(
         self, model: Any, X: np.ndarray, predict_fn: Optional[Callable] = None
     ) -> float:
-        raise NotImplementedError
+        """Return baseline minus current confidence (positive means worse)."""
+        if self.baseline_score is None:
+            raise ValueError("Baseline score not set. Call compute_baseline() first.")
+        return self.baseline_score - self.score(model, X, predict_fn)
+
+    def _get_predictions(
+        self, model: Any, X: np.ndarray, predict_fn: Optional[Callable] = None
+    ) -> np.ndarray:
+        if predict_fn is not None:
+            return predict_fn(X)
+        if hasattr(model, "predict_proba"):
+            return model.predict_proba(X)
+        if hasattr(model, "predict"):
+            return model.predict(X)
+        raise ValueError("Model needs predict_proba or predict, or pass predict_fn.")
+
+    def __repr__(self):
+        return (
+            f"SentinelMonitor(method='{self.method}', "
+            f"baseline={self.baseline_score}, threshold={self.threshold})"
+        )
 
 
 def atc_threshold(predictions: np.ndarray, labels: np.ndarray) -> float:

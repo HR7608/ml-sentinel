@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from ml_sentinel.sentinel import compute_confidence_score
+from ml_sentinel.sentinel import SentinelMonitor, compute_confidence_score
 
 
 def test_1d_binary_is_many_samples():
@@ -17,3 +17,24 @@ def test_2d_probabilities():
 def test_unknown_method():
     with pytest.raises(ValueError):
         compute_confidence_score(np.array([[0.9, 0.1]]), method="nope")
+
+
+class FakeModel:
+    def predict_proba(self, X):
+        return X
+
+
+def test_monitor_alerts_on_confidence_drop():
+    monitor = SentinelMonitor()
+    good = np.array([[0.9, 0.1], [0.1, 0.9]])
+    worse = np.array([[0.6, 0.4], [0.4, 0.6]])
+
+    assert monitor.compute_baseline(FakeModel(), good) == pytest.approx(0.9)
+    assert monitor.degradation_estimate(FakeModel(), worse) == pytest.approx(0.3)
+    assert monitor.alert(FakeModel(), worse)
+    assert not monitor.alert(FakeModel(), good)
+
+
+def test_alert_without_baseline():
+    with pytest.raises(ValueError):
+        SentinelMonitor().alert(FakeModel(), np.array([[0.9, 0.1]]))
