@@ -1,6 +1,4 @@
-# ML Sentinel (replication)
-
-This project is a student team replication of [ML Sentinel](https://github.com/krishdef7/ml-sentinel) by Krish Garg, done with his permission.
+# ML Sentinel
 
 ## What it does
 
@@ -36,4 +34,4 @@ To be added after the team's experiment is complete.
 
 ## License
 
-MIT. See [LICENSE](LICENSE). Original work by Krish Garg.
+MIT. See [LICENSE](LICENSE).
