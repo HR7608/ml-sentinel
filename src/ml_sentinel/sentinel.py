@@ -112,12 +112,24 @@ def atc_accuracy(predictions: np.ndarray, threshold: float) -> float:
     return float(np.mean(np.max(predictions, axis=1) > threshold))
 
 
-# ---- Not written yet ----
-
-
 def compute_sentinel_scores(predictions_list: list, method: str = "max_prob") -> np.ndarray:
-    raise NotImplementedError
+    """Return one confidence score for each set of predictions."""
+    return np.array([compute_confidence_score(p, method) for p in predictions_list])
 
 
 def calibration_error(predictions: np.ndarray, labels: np.ndarray, n_bins: int = 10) -> float:
-    raise NotImplementedError
+    """Return the Expected Calibration Error (0 is perfect)."""
+    predictions = _as_two_columns(predictions)
+    confidences = np.max(predictions, axis=1)
+    accuracies = (np.argmax(predictions, axis=1) == labels).astype(float)
+
+    bin_boundaries = np.linspace(0, 1, n_bins + 1)
+    ece = 0.0
+
+    for i in range(n_bins):
+        in_bin = (confidences > bin_boundaries[i]) & (confidences <= bin_boundaries[i + 1])
+        if in_bin.sum() > 0:
+            gap = np.abs(accuracies[in_bin].mean() - confidences[in_bin].mean())
+            ece += in_bin.sum() * gap
+
+    return float(ece / len(labels))

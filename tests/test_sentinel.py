@@ -6,6 +6,8 @@ from ml_sentinel.sentinel import (
     atc_accuracy,
     atc_threshold,
     compute_confidence_score,
+    calibration_error,
+    compute_sentinel_scores,
 )
 
 
@@ -53,3 +55,16 @@ def test_atc_matches_source_accuracy():
 
     assert threshold == pytest.approx(0.675)
     assert atc_accuracy(probs, threshold) == pytest.approx(0.75)
+
+
+def test_calibration_error_with_1d_input():
+    probs = np.array([0.9, 0.2, 0.7, 0.6])
+    labels = np.array([1, 0, 1, 0])
+
+    assert calibration_error(probs, labels) == pytest.approx(0.3)
+
+
+def test_scores_for_several_sets():
+    sets = [np.array([[0.9, 0.1]]), np.array([[0.6, 0.4]])]
+
+    assert compute_sentinel_scores(sets) == pytest.approx([0.9, 0.6])
