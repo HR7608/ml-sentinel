@@ -166,8 +166,10 @@ def summarize() -> dict:
         "atc_drop": ATC_THRESHOLD,
     }
     out = {
+        "data": "ACS 2018 1-Year, train CA, test 49 other states",
         "n_scenarios": len(df),
         "n_test_samples": int(df["n"].sum()),
+        "degraded_definition": "accuracy drop vs CA holdout > 2% absolute",
         "n_degraded": int(degraded.sum()),
         "signals": {},
         "per_task": {},
