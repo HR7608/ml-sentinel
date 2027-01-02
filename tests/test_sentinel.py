@@ -1,7 +1,12 @@
 import numpy as np
 import pytest
 
-from ml_sentinel.sentinel import SentinelMonitor, compute_confidence_score
+from ml_sentinel.sentinel import (
+    SentinelMonitor,
+    atc_accuracy,
+    atc_threshold,
+    compute_confidence_score,
+)
 
 
 def test_1d_binary_is_many_samples():
@@ -38,3 +43,13 @@ def test_monitor_alerts_on_confidence_drop():
 def test_alert_without_baseline():
     with pytest.raises(ValueError):
         SentinelMonitor().alert(FakeModel(), np.array([[0.9, 0.1]]))
+
+
+def test_atc_matches_source_accuracy():
+    probs = np.array([0.9, 0.2, 0.7, 0.6])
+    labels = np.array([1, 0, 1, 0])  # the model gets 3 of 4 right
+
+    threshold = atc_threshold(probs, labels)
+
+    assert threshold == pytest.approx(0.675)
+    assert atc_accuracy(probs, threshold) == pytest.approx(0.75)

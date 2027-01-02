@@ -99,11 +99,20 @@ class SentinelMonitor:
 
 
 def atc_threshold(predictions: np.ndarray, labels: np.ndarray) -> float:
-    raise NotImplementedError
+    """Find the confidence cut-off using data that has correct answers."""
+    predictions = _as_two_columns(predictions)
+    confidences = np.max(predictions, axis=1)
+    accuracy = np.mean(np.argmax(predictions, axis=1) == labels)
+    return float(np.quantile(confidences, 1.0 - accuracy))
 
 
 def atc_accuracy(predictions: np.ndarray, threshold: float) -> float:
-    raise NotImplementedError
+    """Estimate accuracy: the share of confidences above the cut-off."""
+    predictions = _as_two_columns(predictions)
+    return float(np.mean(np.max(predictions, axis=1) > threshold))
+
+
+# ---- Not written yet ----
 
 
 def compute_sentinel_scores(predictions_list: list, method: str = "max_prob") -> np.ndarray:
